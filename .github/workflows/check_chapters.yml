@@ -1,0 +1,37 @@
+name: Track Novel Chapters
+
+on:
+  schedule:
+    - cron: "0 * * * *" # Chạy mỗi tiếng 1 lần (có thể đổi thành */30 * * * * cho 30 phút)
+  workflow_dispatch: # Cho phép bấm chạy tay trong tab Actions để test ngay
+
+permissions:
+  contents: write
+
+jobs:
+  track:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run tracker
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.CHAT_ID }}
+        run: python tracker.py
+
+      - name: Commit updated state
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add state.json
+          git diff --staged --quiet || git commit -m "chore: update latest chapter"
+          git push
