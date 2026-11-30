@@ -8,10 +8,16 @@ on:
 permissions:
   contents: write
 
+# Không cho 2 lần chạy chồng lên nhau (tránh dịch/gửi trùng chương)
+concurrency:
+  group: novel-tracker
+  cancel-in-progress: false
+
 jobs:
   track:
     runs-on: ubuntu-latest
     environment: DEV # Bắt buộc để đọc được Environment secrets của môi trường DEV
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -27,12 +33,23 @@ jobs:
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           CHAT_ID: ${{ secrets.CHAT_ID }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }} # tuỳ chọn, để trống dùng mặc định
+          SAVE_TRANSLATIONS: ${{ vars.SAVE_TRANSLATIONS }} # "true" để lưu bản dịch vào thư mục translations/ (chỉ nên bật khi repo PRIVATE)
+          MAX_CHAPTERS_PER_RUN: "3"
         run: python tracker.py
 
       - name: Commit updated state
+        if: always() # Vẫn lưu tiến độ các chương đã gửi thành công kể cả khi bước trên lỗi
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add state.json
-          git diff --staged --quiet || git commit -m "chore: update latest chapter"
+          if [ -d translations ]; then git add translations; fi
+          if git diff --staged --quiet; then
+            echo "Không có thay đổi"
+            exit 0
+          fi
+          git commit -m "chore: update latest chapter"
+          git pull --rebase
           git push
