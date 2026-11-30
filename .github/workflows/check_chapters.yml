@@ -11,6 +11,7 @@ permissions:
 jobs:
   track:
     runs-on: ubuntu-latest
+    environment: DEV # Bắt buộc để đọc được Environment secrets của môi trường DEV
     steps:
       - uses: actions/checkout@v4
 
